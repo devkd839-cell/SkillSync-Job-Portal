@@ -1,0 +1,13 @@
+node_modules/
+frontend/dist/
+frontend/.env
+backend/.venv/
+backend/.env
+backend/skillsync.db
+backend/uploads/
+backend/sample_resumes/
+**/__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db
