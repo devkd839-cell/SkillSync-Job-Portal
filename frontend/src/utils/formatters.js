@@ -1,43 +1,55 @@
 export function formatDeadlineLabel(deadlineIso, daysRemaining) {
   const date = new Date(deadlineIso);
-  const formatted = date.toLocaleDateString("en-US", {
+  const formatted = date.toLocaleDateString("en-IN", {
     month: "short",
     day: "numeric",
-    year: "numeric",
   });
+  if (daysRemaining === undefined || daysRemaining === null) {
+    return `Closes ${formatted}`;
+  }
+  if (daysRemaining < 0) {
+    return `Closed ${formatted}`;
+  }
   if (daysRemaining === 0) {
     return `Closes today • ${formatted}`;
   }
   if (daysRemaining === 1) {
-    return `Closes in 1 day • ${formatted}`;
+    return `1 day left • ${formatted}`;
   }
-  return `Closes in ${daysRemaining} days • ${formatted}`;
+  return `${daysRemaining} days left • ${formatted}`;
 }
 
 export function getMatchBadgeStyle(score) {
-  if (score === null || score === undefined) return null;
+  if (score === null || score === undefined) return "";
   if (score >= 75) {
-    return "bg-teal-50 text-teal-800 border-teal-200";
+    return "bg-[#EAF4F1] text-[#0F5C4D] border-[#B7DBD0]";
   }
   if (score >= 60) {
-    return "bg-emerald-50 text-emerald-700 border-emerald-200";
+    return "bg-amber-50 text-amber-800 border-amber-200";
   }
-  return "bg-slate-100 text-slate-700 border-slate-200";
+  return "bg-[#F3F0EA] text-[#57534E] border-[#E6E2DA]";
 }
 
 export function getStatusBadgeStyle(status) {
   switch (status) {
     case "Shortlisted":
-      return "bg-teal-50 text-teal-800 border-teal-200";
+      return "bg-[#EAF4F1] text-[#0F5C4D] border-[#B7DBD0]";
     case "Interview":
-      return "bg-sky-50 text-sky-800 border-sky-200";
+      return "bg-indigo-50 text-indigo-700 border-indigo-200";
     case "Under Review":
       return "bg-amber-50 text-amber-800 border-amber-200";
     case "Rejected":
       return "bg-rose-50 text-rose-700 border-rose-200";
     default:
-      return "bg-slate-100 text-slate-700 border-slate-200";
+      return "bg-[#F3F0EA] text-[#44403C] border-[#E6E2DA]";
   }
+}
+
+export function getGreeting(name = "") {
+  const hr = new Date().getHours();
+  const prefix = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+  const first = name.trim().split(/\s+/)[0];
+  return first ? `${prefix}, ${first}` : prefix;
 }
 
 export const DOMAIN_OPTIONS = [

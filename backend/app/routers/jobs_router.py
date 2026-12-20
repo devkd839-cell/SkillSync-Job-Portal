@@ -4,11 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from app.auth import get_current_user, get_optional_user, require_candidate, require_hr
 from app.database import get_db
-from app.ml_engine import compute_job_match
+from app.ml_engine import compute_job_match, generate_interview_prep
 from app.models import Application, Job, JobReport, Notification, Resume, SavedJob, User
-from app.schemas import JobCreate, JobOut, JobReportCreate
+from app.schemas import InterviewPrepOut, JobCreate, JobOut, JobPreflightOut, JobPreflightRequest, JobReportCreate
 from app.utils import build_logo_url, parse_json_list, serialize_job
-from app.verification import ai_scan_posting_risk, extract_email_domain, is_college_domain, is_free_email, verify_domain_mx
+from app.verification import ai_scan_posting_risk, evaluate_posting_trust, extract_email_domain, is_college_domain, is_free_email, verify_domain_mx
 
 router = APIRouter(prefix="/api/jobs", tags=["Jobs"])
 
@@ -23,6 +23,7 @@ def list_jobs(
     min_package_lpa: Optional[float] = Query(default=None, ge=0.0),
     min_match: Optional[float] = Query(default=None, ge=0.0, le=100.0),
     strict_domain: bool = Query(default=True),
+    blind_mode: bool = Query(default=False),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_user),
 ):
@@ -78,6 +79,7 @@ def list_jobs(
             application=app_map.get(job.id),
             is_saved=job.id in saved_ids,
             is_flagged_by_me=job.id in flagged_ids,
+            blind_mode=blind_mode,
         )
         if resume is not None and strict_domain and not out.domain_compatible:
             continue
@@ -97,7 +99,7 @@ def list_hr_jobs(
     hr_user: User = Depends(require_hr),
 ):
     jobs = db.query(Job).filter(Job.hr_id == hr_user.id).order_by(Job.created_at.desc()).all()
-    return [serialize_job(job) for job in jobs]
+    return [serialize_job(job, live_dns=True) for job in jobs]
 
 
 @router.get("/trust-safety/overview", response_model=list[JobOut])
@@ -112,7 +114,7 @@ def trust_safety_overview(
         .order_by(Job.flag_count.desc(), Job.created_at.desc())
         .all()
     )
-    return [serialize_job(job) for job in jobs]
+    return [serialize_job(job, live_dns=True) for job in jobs]
 
 
 @router.get("/saved/mine", response_model=list[JobOut])
@@ -147,6 +149,7 @@ def list_saved_jobs(
 @router.get("/{job_id}", response_model=JobOut)
 def get_job(
     job_id: int,
+    blind_mode: bool = Query(default=False),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_user),
 ):
@@ -185,6 +188,96 @@ def get_job(
         application=application,
         is_saved=is_saved,
         is_flagged_by_me=is_flagged,
+        blind_mode=blind_mode,
+        live_dns=True,
+    )
+
+
+@router.get("/{job_id}/interview-prep", response_model=InterviewPrepOut)
+def get_job_interview_prep(
+    job_id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
+):
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+
+    req_skills = parse_json_list(job.required_skills)
+    matched_skills: list[str] = []
+    missing_skills = list(req_skills)
+    counterfactual_uplifts: list[dict] = []
+
+    if current_user and current_user.role == "candidate":
+        resume = db.query(Resume).filter(Resume.user_id == current_user.id).first()
+        if resume is not None:
+            match_data = compute_job_match(
+                resume_text=resume.raw_text,
+                resume_domain=resume.detected_domain,
+                resume_skills=parse_json_list(resume.extracted_skills),
+                job_title=job.title,
+                job_domain=job.domain,
+                job_description=job.description,
+                job_required_skills=req_skills,
+            )
+            matched_skills = match_data["matched_skills"]
+            missing_skills = match_data["missing_skills"]
+            counterfactual_uplifts = match_data["counterfactual_uplifts"]
+
+    prep = generate_interview_prep(
+        job_title=job.title,
+        job_domain=job.domain,
+        opportunity_type=job.opportunity_type,
+        job_description=job.description,
+        matched_skills=matched_skills,
+        missing_skills=missing_skills,
+        counterfactual_uplifts=counterfactual_uplifts,
+    )
+    return InterviewPrepOut(**prep)
+
+
+@router.post("/preflight", response_model=JobPreflightOut)
+def preflight_job_posting(
+    payload: JobPreflightRequest,
+    db: Session = Depends(get_db),
+    hr_user: User = Depends(require_hr),
+):
+    contact_email = (payload.hr_contact_email or hr_user.email).strip()
+    eval_res = evaluate_posting_trust(
+        hr_is_suspicious=hr_user.is_suspicious,
+        hr_trust_score=hr_user.ai_trust_score,
+        hr_company_website=payload.company_domain or hr_user.company_website,
+        title=payload.title or "Draft Role",
+        company_name=payload.company_name or hr_user.company_name or "Organization",
+        company_overview=payload.company_overview or "",
+        description=payload.description or "",
+        compensation_display=payload.compensation_display or "",
+        hr_contact_email=contact_email,
+        hr_linkedin_or_cin_url=hr_user.linkedin_or_cin_url,
+        perform_live_dns=True,
+    )
+    cleaned_skills = [s.strip() for s in payload.required_skills if s.strip()]
+    estimated_matches = 0
+    if cleaned_skills:
+        for res in db.query(Resume).all():
+            m = compute_job_match(
+                resume_text=res.raw_text,
+                resume_domain=res.detected_domain,
+                resume_skills=parse_json_list(res.extracted_skills),
+                job_title=payload.title or "Draft Role",
+                job_domain=payload.domain,
+                job_description=payload.description or "",
+                job_required_skills=cleaned_skills,
+                include_counterfactuals=False,
+            )
+            if m["domain_compatible"] and m["match_score"] >= 48.0:
+                estimated_matches += 1
+
+    return JobPreflightOut(
+        is_publishable=eval_res["is_safe"] and hr_user.is_verified and not hr_user.is_suspicious,
+        reason=eval_res["reason"],
+        estimated_matched_candidates=estimated_matches,
+        trust_breakdown=eval_res["trust_breakdown"],
     )
 
 
@@ -303,7 +396,7 @@ def create_job(
 
     db.commit()
     db.refresh(job)
-    return serialize_job(job, notified_candidates_count=notified_count)
+    return serialize_job(job, notified_candidates_count=notified_count, live_dns=True)
 
 
 @router.post("/{job_id}/report")

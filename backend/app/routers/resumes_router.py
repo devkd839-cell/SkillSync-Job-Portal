@@ -1,7 +1,7 @@
 import json
 import os
 import uuid
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from app.auth import get_current_user, require_candidate
@@ -36,6 +36,8 @@ def _sync_notifications_for_resume(db: Session, candidate: User, resume: Resume,
             job_domain=job.domain,
             job_description=job.description,
             job_required_skills=parse_json_list(job.required_skills),
+            resume_file_path=resume.file_path,
+            adv_cache_key=f"res_{resume.id}_{resume.updated_at}",
         )
         if match_data["domain_compatible"]:
             matched_jobs_count += 1
@@ -113,6 +115,7 @@ def _upsert_resume_record(
 @router.post("/upload", response_model=ResumeUploadResponse)
 async def upload_resume(
     file: UploadFile = File(...),
+    blind_mode: bool = Query(default=False),
     db: Session = Depends(get_db),
     candidate: User = Depends(require_candidate),
 ):
@@ -139,7 +142,7 @@ async def upload_resume(
         f.write(content)
 
     try:
-        parsed = analyze_resume(file_path, file.filename)
+        parsed = analyze_resume(file_path, file.filename, blind_mode=blind_mode)
     except ValueError as exc:
         if os.path.exists(file_path):
             os.remove(file_path)
@@ -153,7 +156,7 @@ async def upload_resume(
     db.refresh(resume)
 
     return ResumeUploadResponse(
-        resume=serialize_resume(resume),
+        resume=serialize_resume(resume, blind_mode=blind_mode, parsed_override=parsed),
         matched_jobs_count=matched_jobs_count,
         new_notifications_count=new_notifications_count,
     )
@@ -166,7 +169,7 @@ def revise_resume(
     candidate: User = Depends(require_candidate),
 ):
     try:
-        parsed = analyze_resume_text(payload.revised_text)
+        parsed = analyze_resume_text(payload.revised_text, blind_mode=payload.blind_mode)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
 
@@ -192,7 +195,7 @@ def revise_resume(
     db.refresh(resume)
 
     return ResumeUploadResponse(
-        resume=serialize_resume(resume),
+        resume=serialize_resume(resume, blind_mode=payload.blind_mode, parsed_override=parsed),
         matched_jobs_count=matched_jobs_count,
         new_notifications_count=new_notifications_count,
     )
@@ -200,13 +203,14 @@ def revise_resume(
 
 @router.get("/me", response_model=ResumeOut)
 def get_my_resume(
+    blind_mode: bool = Query(default=False),
     db: Session = Depends(get_db),
     candidate: User = Depends(require_candidate),
 ):
     resume = db.query(Resume).filter(Resume.user_id == candidate.id).first()
     if not resume:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No resume uploaded yet")
-    return serialize_resume(resume)
+    return serialize_resume(resume, blind_mode=blind_mode)
 
 
 @router.get("/samples")

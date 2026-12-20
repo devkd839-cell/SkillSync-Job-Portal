@@ -13,6 +13,7 @@ from app.schemas import (
     UserOut,
     UserRegister,
 )
+from app.utils import serialize_user_with_trust
 from app.verification import ai_verify_organization, extract_website_domain
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -77,7 +78,7 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
     db.refresh(user)
 
     token = create_access_token(user.id, user.role)
-    return AuthResponse(access_token=token, user=UserOut.model_validate(user))
+    return AuthResponse(access_token=token, user=serialize_user_with_trust(user, live_dns=True))
 
 
 @router.post("/login", response_model=AuthResponse)
@@ -90,9 +91,15 @@ def login(payload: UserLogin, db: Session = Depends(get_db)):
         )
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+    if getattr(user, "is_blocked", False):
+        reason = f" Reason: {user.blocked_reason}" if user.blocked_reason else ""
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"This account has been blocked by the platform administrator.{reason}",
+        )
 
     token = create_access_token(user.id, user.role)
-    return AuthResponse(access_token=token, user=UserOut.model_validate(user))
+    return AuthResponse(access_token=token, user=serialize_user_with_trust(user, live_dns=False))
 
 
 @router.post("/demo-login", response_model=AuthResponse)
@@ -109,7 +116,7 @@ def demo_login(payload: DemoLoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Demo account not seeded")
 
     token = create_access_token(user.id, user.role)
-    return AuthResponse(access_token=token, user=UserOut.model_validate(user))
+    return AuthResponse(access_token=token, user=serialize_user_with_trust(user, live_dns=False))
 
 
 @router.post("/verify-otp", response_model=UserOut)
@@ -177,4 +184,4 @@ def list_demo_accounts(db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=UserOut)
 def me(current_user: User = Depends(get_current_user)):
-    return UserOut.model_validate(current_user)
+    return serialize_user_with_trust(current_user, live_dns=True)

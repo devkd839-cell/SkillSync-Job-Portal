@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: skillsync-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ENABLE_TRANSFORMER_MODEL
+        value: "false"
+      - key: ENFORCE_STRICT_MX
+        value: "true"
+      - key: UPLOAD_DIR
+        value: uploads/resumes

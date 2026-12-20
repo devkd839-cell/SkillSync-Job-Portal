@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 
 const TINTS = [
-  "bg-slate-900 text-white",
-  "bg-teal-700 text-white",
-  "bg-amber-700 text-white",
-  "bg-emerald-800 text-white",
-  "bg-stone-800 text-white",
-  "bg-cyan-800 text-white",
+  "bg-[#EAF4F1] text-[#0F5C4D] border-[#C1DDD4]",
+  "bg-[#FBF1EC] text-[#B34E31] border-[#F0CFC2]",
+  "bg-indigo-50 text-indigo-700 border-indigo-200",
+  "bg-amber-50 text-amber-800 border-amber-200",
+  "bg-stone-100 text-stone-700 border-stone-200",
+  "bg-sky-50 text-sky-800 border-sky-200",
 ];
 
 function getInitials(name = "") {
@@ -43,10 +43,10 @@ export default function CompanyLogo({ name, logoUrl, companyDomain, size = "md" 
 
   const dims =
     size === "sm"
-      ? "h-9 w-9 text-xs rounded-lg"
+      ? "h-9 w-9 text-xs rounded-xl"
       : size === "lg"
-      ? "h-12 w-12 text-sm rounded-xl"
-      : "h-10 w-10 text-xs rounded-lg";
+      ? "h-12 w-12 text-sm rounded-2xl"
+      : "h-11 w-11 text-xs rounded-xl";
 
   const domain = extractDomainFromUrl(logoUrl, companyDomain);
   const faviconUrl = domain
@@ -58,7 +58,7 @@ export default function CompanyLogo({ name, logoUrl, companyDomain, size = "md" 
   if (!activeSrc || stage >= 2) {
     return (
       <div
-        className={`${dims} ${getTint(name)} flex shrink-0 items-center justify-center font-semibold tracking-tight border border-slate-200/60`}
+        className={`${dims} ${getTint(name)} flex shrink-0 items-center justify-center font-bold tracking-tight border`}
         aria-label={name}
       >
         {getInitials(name)}
@@ -68,11 +68,12 @@ export default function CompanyLogo({ name, logoUrl, companyDomain, size = "md" 
 
   return (
     <div
-      className={`${dims} flex shrink-0 items-center justify-center overflow-hidden bg-white border border-slate-200 p-1`}
+      className={`${dims} flex shrink-0 items-center justify-center overflow-hidden bg-white border border-[#E6E2DA] p-1.5 shadow-xs`}
     >
       <img
         src={activeSrc}
         alt={`${name} logo`}
+        loading="lazy"
         className="h-full w-full object-contain"
         onError={() => {
           if (stage === 0 && faviconUrl && activeSrc !== faviconUrl) {

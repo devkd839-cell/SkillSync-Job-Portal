@@ -23,6 +23,8 @@ class User(Base):
     linkedin_or_cin_url = Column(String(512), nullable=True)
     is_verified = Column(Boolean, default=True, nullable=False)
     is_suspicious = Column(Boolean, default=False, nullable=False)
+    is_blocked = Column(Boolean, default=False, nullable=False)
+    blocked_reason = Column(Text, nullable=True)
     ai_trust_score = Column(Integer, default=90, nullable=False)
     ai_verification_notes = Column(Text, nullable=True)
     otp_code = Column(String(12), nullable=True)

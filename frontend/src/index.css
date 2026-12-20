@@ -5,34 +5,78 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
-    background-color: #fafafa;
-    color: #0f172a;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    background-color: #faf9f6;
+    color: #1c1917;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2 {
+    font-feature-settings: "ss01" on, "cv01" on;
+  }
+
+  /* Prevent iOS Safari zoom on input focus while keeping desktop compact */
+  @media (max-width: 639px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 }
 
-@keyframes slideInUp {
-  from {
+/* Warm subtle paper grain background */
+.paper-bg {
+  background-color: #faf9f6;
+  background-image: radial-gradient(rgba(15, 92, 77, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.safe-pb {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.safe-pb-nav {
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+}
+
+/* Human, organic animations */
+@keyframes humanRise {
+  0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.98);
+    transform: translateY(16px) scale(0.985);
   }
-  to {
+  100% {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
 
-@keyframes fadeUp {
-  from {
+@keyframes gentlePop {
+  0% {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(10px) scale(0.96);
   }
-  to {
+  60% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(-2px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -45,13 +89,45 @@
   }
 }
 
+@keyframes drawerIn {
+  from {
+    opacity: 0.6;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes softFloat {
   0%,
   100% {
-    transform: translateY(0px);
+    transform: translateY(0px) rotate(0deg);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translateY(-5px) rotate(0.4deg);
+  }
+}
+
+@keyframes softFloatAlt {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-0.6deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(0.2deg);
   }
 }
 
@@ -64,32 +140,241 @@
   }
 }
 
-.animate-toast-in {
-  animation: slideInUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+@keyframes botWave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-16deg);
+  }
+  40% {
+    transform: rotate(12deg);
+  }
+  60% {
+    transform: rotate(-12deg);
+  }
+  80% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes botBlink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.15);
+  }
+}
+
+@keyframes typingBounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.55;
+  }
+}
+
+@keyframes underlineDraw {
+  from {
+    stroke-dashoffset: 320;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .animate-fade-up {
-  animation: fadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: humanRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.animate-toast-in {
+  animation: gentlePop 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.4s ease-out both;
+  animation: fadeIn 0.28s ease-out backwards;
+}
+
+.animate-drawer-in {
+  animation: drawerIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.animate-sheet-up {
+  animation: sheetUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-soft-float {
-  animation: softFloat 4.5s ease-in-out infinite;
+  animation: softFloat 6s ease-in-out infinite;
+}
+
+.animate-soft-float-alt {
+  animation: softFloatAlt 7s ease-in-out infinite;
 }
 
 .animate-marquee {
   display: flex;
   width: max-content;
-  animation: marqueeScroll 32s linear infinite;
+  animation: marqueeScroll 34s linear infinite;
 }
 
 .animate-marquee:hover {
   animation-play-state: paused;
 }
 
+.animate-bot-wave {
+  transform-origin: 36px 74px;
+  animation: botWave 2.6s ease-in-out infinite;
+}
+
+.animate-bot-blink {
+  transform-origin: center 40px;
+  animation: botBlink 4.8s ease-in-out infinite;
+}
+
+.animate-typing-dot {
+  animation: typingBounce 1.2s ease-in-out infinite;
+}
+
+.animate-breathe {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+.animate-underline-draw {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 320;
+  animation: underlineDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
+}
+
+/* Scroll reveal sections */
+.reveal-hidden {
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+.reveal-shown {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Gentle tactile press & hover */
+.card-warm {
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease;
+}
+
+.card-warm:hover {
+  transform: translateY(-3px);
+}
+
+.card-warm:active {
+  transform: translateY(-1px) scale(0.995);
+}
+
+.btn-press {
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.btn-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Warm humanist typography scoped to all inner pages (leaves HomePage untouched) */
+.inner-human {
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.005em;
+}
+
+.inner-human h1,
+.inner-human h2,
+.inner-human h3,
+.inner-human .font-display {
+  font-family: "Lora", Georgia, serif;
+  letter-spacing: -0.015em;
+}
+
+.inner-human button,
+.inner-human input,
+.inner-human select,
+.inner-human textarea {
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+}
+
+.inner-human .font-hand {
+  font-family: "Caveat", cursive;
+}
+
+/* Keep job portal wordmark consistent with HomePage Fraunces */
+.inner-human .brand-wordmark {
+  font-family: "Fraunces", Georgia, serif;
+}
+
+/* Custom subtle scrollbars */
+@media (min-width: 768px) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #d6d1c7;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #b8b1a3;
+  }
+}
+
+/* Respect accessibility preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal-hidden {
+    opacity: 1;
+    transform: none;
+  }
+  .animate-underline-draw {
+    stroke-dashoffset: 0;
+  }
 }

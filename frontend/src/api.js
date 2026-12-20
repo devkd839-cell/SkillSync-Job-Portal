@@ -1,4 +1,12 @@
-const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
+// In dev mode, default to Vite's /api proxy so LAN smartphone testing works seamlessly.
+// In production, set VITE_API_URL to your deployed FastAPI backend URL.
+const RAW_API_URL = import.meta.env.VITE_API_URL;
+const API_BASE = (RAW_API_URL && RAW_API_URL.trim()
+  ? RAW_API_URL.trim()
+  : import.meta.env.DEV
+  ? ""
+  : "http://localhost:8000"
+).replace(/\/$/, "");
 
 function getToken() {
   return localStorage.getItem("skillsync_token");
@@ -56,20 +64,30 @@ export const api = {
   listHrJobs: () => request("/api/jobs/hr/mine"),
   listTrustSafetyJobs: () => request("/api/jobs/trust-safety/overview"),
   listSavedJobs: () => request("/api/jobs/saved/mine"),
-  getJob: (id) => request(`/api/jobs/${id}`),
+  getJob: (id, blindMode = false) =>
+    request(`/api/jobs/${id}${blindMode ? "?blind_mode=true" : ""}`),
+  getInterviewPrep: (id) => request(`/api/jobs/${id}/interview-prep`),
+  preflightJob: (payload) => request("/api/jobs/preflight", { method: "POST", body: JSON.stringify(payload) }),
   createJob: (payload) => request("/api/jobs", { method: "POST", body: JSON.stringify(payload) }),
   reportJob: (id, payload) => request(`/api/jobs/${id}/report`, { method: "POST", body: JSON.stringify(payload) }),
   deleteJob: (id) => request(`/api/jobs/${id}`, { method: "DELETE" }),
   toggleSaveJob: (id) => request(`/api/jobs/${id}/save`, { method: "POST" }),
 
-  uploadResume: (file) => {
+  uploadResume: (file, blindMode = false) => {
     const formData = new FormData();
     formData.append("file", file);
-    return request("/api/resumes/upload", { method: "POST", body: formData });
+    return request(`/api/resumes/upload${blindMode ? "?blind_mode=true" : ""}`, {
+      method: "POST",
+      body: formData,
+    });
   },
-  reviseResume: (revisedText) =>
-    request("/api/resumes/revise", { method: "POST", body: JSON.stringify({ revised_text: revisedText }) }),
-  getMyResume: () => request("/api/resumes/me"),
+  reviseResume: (revisedText, blindMode = false) =>
+    request("/api/resumes/revise", {
+      method: "POST",
+      body: JSON.stringify({ revised_text: revisedText, blind_mode: blindMode }),
+    }),
+  getMyResume: (blindMode = false) =>
+    request(`/api/resumes/me${blindMode ? "?blind_mode=true" : ""}`),
   listSampleResumes: () => request("/api/resumes/samples"),
   downloadSampleUrl: (filename) => `${API_BASE}/api/resumes/samples/${encodeURIComponent(filename)}`,
   downloadResumeBlob: async (resumeId, fallbackName = "resume.pdf") => {
@@ -100,14 +118,21 @@ export const api = {
   listNotifications: () => request("/api/notifications"),
   markNotificationRead: (id) => request(`/api/notifications/${id}/read`, { method: "PATCH" }),
   markAllNotificationsRead: () => request("/api/notifications/read-all", { method: "POST" }),
+  askCoordinator: (message, jobId = null) =>
+    request("/api/coordinator/chat", {
+      method: "POST",
+      body: JSON.stringify({ message, job_id: jobId }),
+    }),
   submitContact: (payload) => request("/api/contact", { method: "POST", body: JSON.stringify(payload) }),
 
   adminOverview: () => request("/api/admin/overview"),
   adminListUsers: () => request("/api/admin/users"),
+  adminGetUserProfile: (userId) => request(`/api/admin/users/${userId}`),
   adminUpdateUserTrust: (userId, payload) =>
     request(`/api/admin/users/${userId}/trust`, { method: "PATCH", body: JSON.stringify(payload) }),
   adminDeleteUser: (userId) => request(`/api/admin/users/${userId}`, { method: "DELETE" }),
   adminListJobs: () => request("/api/admin/jobs"),
+  adminGetJobApplicants: (jobId) => request(`/api/admin/jobs/${jobId}/applicants`),
   adminUpdateJobVisibility: (jobId, payload) =>
     request(`/api/admin/jobs/${jobId}/visibility`, { method: "PATCH", body: JSON.stringify(payload) }),
   adminDeleteJob: (jobId) => request(`/api/admin/jobs/${jobId}`, { method: "DELETE" }),
